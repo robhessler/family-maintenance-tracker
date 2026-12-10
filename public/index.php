@@ -6,23 +6,32 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/bin/bootstrap-web.php';
 
+use FMT\Http\App;
+use FMT\Http\Request;
 use FMT\Http\SecurityHeaders;
+use FMT\Storage\Database;
+use FMT\Storage\Keyring;
+use FMT\Support\Config;
+use FMT\Support\SmtpMailer;
 
-$https = ($_SERVER['HTTPS'] ?? '') === 'on' || ($_SERVER['SERVER_PORT'] ?? '') === '443';
-SecurityHeaders::send($https);
-header('Cache-Control: no-store');
-
-$path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
-
-if ($path === '/healthz') {
-    header('Content-Type: application/json');
-    echo '{"status":"ok"}';
+$request = Request::fromGlobals();
+try {
+    $config = Config::load();
+    $app = new App(
+        Database::fromConfig($config),
+        Keyring::load((string) $config->require('keys.path')),
+        SmtpMailer::fromConfig($config),
+        (string) $config->require('app.base_url'),
+        dirname(__DIR__) . '/templates',
+        $config->get('app.env') === 'development',
+    );
+} catch (Throwable $e) {
+    error_log('[fmt] bootstrap: ' . $e->getMessage());
+    SecurityHeaders::send($request->isHttps());
+    http_response_code(503);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo 'This installation is not configured yet.';
     return;
 }
-
-if ($path !== '/') {
-    http_response_code(404);
-}
-
-header('Content-Type: text/html; charset=utf-8');
-require dirname(__DIR__) . '/templates/placeholder.php';
+header_remove('X-Powered-By');
+$app->handle($request)->send($request->isHttps());

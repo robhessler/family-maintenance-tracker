@@ -12,7 +12,15 @@ Tarballs were downloaded from registry.npmjs.org and checked against these hashe
 
 ## PHP runtime dependencies
 
-None yet. Planned (vendored into release ZIPs so the host needs no Composer): a maintained TOTP library (Stage 1) and PHPMailer for SMTP (Stage 5). Decision recorded when added.
+Installed by Composer from `composer.lock` and shipped inside deploys and release ZIPs, so the host never runs Composer.
+
+| Package | Version | Licence | Used for |
+|---|---|---|---|
+| chillerlan/php-qrcode | 6.0.1 | MIT / Apache-2.0 | TOTP setup QR code (SVG, rendered locally) |
+| chillerlan/php-settings-container | 3.3.0 | MIT | dependency of php-qrcode |
+| phpmailer/phpmailer | 7.5.0 | LGPL-2.1 | SMTP sending |
+
+TOTP itself is in-house (D-020).
 
 ## Development only
 
@@ -26,3 +34,4 @@ None yet. Planned (vendored into release ZIPs so the host needs no Composer): a 
 |---|---|---|
 | actions/checkout | 3d3c42e5aac5ba805825da76410c181273ba90b1 | v7.0.1 |
 | shivammathur/setup-php | 4424c9aab975b57bd706ee5a39c6b4334d6e4f60 | 2.40.0 |
+| actions/upload-artifact | cf430e030ddbb5b0abf93d22962f4752f3646cd9 | v7.0.2 |

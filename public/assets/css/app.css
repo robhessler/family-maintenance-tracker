@@ -1,0 +1,5 @@
+/* Family Maintenance Tracker: small additions to Bootstrap. No inline styles (CSP). */
+.auth-card { max-width: 28rem; }
+.qr-code { width: 12rem; height: 12rem; image-rendering: pixelated; }
+.recovery-codes { font-size: 1.1rem; letter-spacing: 0.05em; }
+.secret-text { word-break: break-all; }
