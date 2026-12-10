@@ -17,8 +17,11 @@ use RuntimeException;
  */
 final class Migrator
 {
-    public function __construct(private readonly Database $db, private readonly string $dir)
-    {
+    public function __construct(
+        private readonly Database $db,
+        private readonly string $dir,
+        private readonly bool $setDatabaseDefault = true,
+    ) {
     }
 
     /** @return list<string> names applied in this run */
@@ -30,6 +33,9 @@ final class Migrator
             throw new RuntimeException("Migration {$stuck['name']} did not finish. Restore the pre-upgrade backup or repair it manually, then mark it before retrying.");
         }
         $done = array_column($this->db->all("SELECT name FROM schema_migration WHERE status = 'applied'"), 'name');
+        if ($this->setDatabaseDefault) {
+            $this->preferUtf8mb4Database();
+        }
         $applied = [];
         foreach ($this->pending($done) as $name => $path) {
             $this->db->run('INSERT INTO schema_migration (name, status, started_at) VALUES (?, ?, ?)', [$name, 'started', Clock::sqlNow()]);
@@ -64,6 +70,18 @@ final class Migrator
         return $out;
     }
 
+    /**
+     * Best effort: make utf8mb4 the database default so tables created later inherit it.
+     * Migrations still declare the charset explicitly, so lacking ALTER privilege is harmless.
+     */
+    private function preferUtf8mb4Database(): void
+    {
+        try {
+            $this->db->pdo()->exec('ALTER DATABASE CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+        } catch (\PDOException) {
+        }
+    }
+
     private function ensureTable(): void
     {
         $this->db->pdo()->exec('CREATE TABLE IF NOT EXISTS schema_migration (
@@ -71,7 +89,7 @@ final class Migrator
             status ENUM(\'started\',\'applied\') NOT NULL,
             started_at DATETIME(6) NOT NULL,
             finished_at DATETIME(6) NULL
-        ) ENGINE=InnoDB');
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
     }
 
     /** @return list<string> */

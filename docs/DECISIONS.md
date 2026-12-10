@@ -19,7 +19,9 @@ Labels follow the handover (docs/HANDOVER.md section 1): **Confirmed** (Rob deci
 | D-013 | 2026-12-10 | Baseline | Migrations are plain numbered `.sql` files run by `bin/migrate.php` (CLI only). The migrator marks a file `started` before and `applied` after, and refuses to continue past a half-applied file, because MySQL DDL auto-commits. | Handover 18.8, OPS-02 |
 | D-014 | 2026-12-10 | Baseline | PHPUnit 12 for tests. CI runs PHP 8.4 + MariaDB 10.11 on GitHub Actions with actions pinned by commit SHA. | Handover 14, 17 |
 | D-015 | 2026-12-10 | Deviation | Local development container runs PHP 8.3.6 (8.4 packages unavailable there). Code avoids 8.4-only syntax; CI is the 8.4 check. | Build environment limit |
-| D-016 | 2026-12-10 | Pending | Automatic deploy from GitHub over SSH/rsync, if Rob's Web Hosting Canada plan has SSH enabled. WHC documents SSH access for hosting accounts; must be verified on the actual plan. | Rob, 2026-12-09; handover 3 |
+| D-016 | 2026-12-10 | Confirmed | Automatic deploy from GitHub over SSH/rsync, if Rob's Web Hosting Canada plan has SSH enabled. Host check on 2026-12-10: PHP 8.4.28, MariaDB 10.11.20, all extensions present; SSH key setup in docs/DEPLOY.md. | Rob, 2026-12-09; handover 3 |
+| D-018 | 2026-12-10 | Baseline | Every table is utf8mb4 regardless of the database default (migration 0002, migrator sets the default when allowed, CI runs against a latin1 database). | Rob's WHC database defaults to latin1 |
+| D-019 | 2026-12-10 | Baseline | Deploy job in GitHub Actions: rsync over SSH to the app folder, then `bin/migrate.php`. Off until `DEPLOY_ENABLED=true`; secrets live in a `production` environment; host key pinned via `DEPLOY_KNOWN_HOSTS`; refuses to run unless the target folder holds `.fmt-deploy-target`; never touches `config/config.php` or anything outside the app folder. | Rob chose GitHub auto-deploy; handover 3, 14, 18.8 |
 | D-017 | 2026-12-10 | Baseline | Development mail transport is a **sink** (writes messages to storage) so no real email can leave a dev or restore-test install. | Handover 13.2, 19 |
 
 ## Open production decisions (handover section 19)

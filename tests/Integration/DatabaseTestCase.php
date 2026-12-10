@@ -39,7 +39,7 @@ abstract class DatabaseTestCase extends TestCase
         (new Migrator($this->db, dirname(__DIR__, 2) . '/database/migrations'))->migrate();
     }
 
-    private function wipe(): void
+    protected function wipe(): void
     {
         $pdo = $this->db->pdo();
         $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
