@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: fmt_test
+          MARIADB_USER: fmt
+          MARIADB_PASSWORD: fmt_ci_pw
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      FMT_TEST_DB_HOST: 127.0.0.1
+      FMT_TEST_DB_PORT: "3306"
+      FMT_TEST_DB_NAME: fmt_test
+      FMT_TEST_DB_USER: fmt
+      FMT_TEST_DB_PASSWORD: fmt_ci_pw
+    steps:
+      # Actions are pinned to full commit SHAs (handover section 14).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: shivammathur/setup-php@4424c9aab975b57bd706ee5a39c6b4334d6e4f60 # 2.40.0
+        with:
+          php-version: "8.4"
+          extensions: pdo_mysql, sodium, mbstring, fileinfo, intl, gd, zip
+          coverage: none
+          tools: composer:v2
+      - name: Validate composer files
+        run: composer validate --strict
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Lint
+        run: composer lint
+      - name: Tests (unit + integration)
+        run: vendor/bin/phpunit

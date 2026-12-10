@@ -1,0 +1,8 @@
+# Safety net in case the project root is ever exposed by mistake: deny everything.
+# The domain must map to public/ (docs/HOSTING_CHECKLIST.md). Apache applies parent .htaccess
+# files to public/ too, so this rule only denies when the request maps outside public/.
+<IfModule mod_authz_core.c>
+    <If "%{REQUEST_FILENAME} !~ m#/public/#">
+        Require all denied
+    </If>
+</IfModule>
