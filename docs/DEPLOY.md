@@ -74,4 +74,4 @@ Revert the pull request on GitHub (**Revert** button on the merged PR) and merge
 
 ## Manual fallback (no SSH)
 
-Download the repository ZIP from GitHub, upload it with File Manager over the app folder (keep `config/config.php`), then run `php bin/migrate.php` in Terminal.
+Open **Actions → CI and deploy**, pick the latest green run on `main`, and download the **family-maintenance-tracker-release** artifact (it includes the PHP libraries the app needs; the plain "Download ZIP" from the code page does not). Upload its contents with File Manager over the app folder (keep `config/config.php`), then run `php bin/migrate.php` in Terminal.

@@ -50,6 +50,31 @@ jobs:
       - name: Tests (unit + integration)
         run: vendor/bin/phpunit
 
+  # Builds an installable ZIP (with runtime dependencies, without tests) for manual installs.
+  package:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: shivammathur/setup-php@4424c9aab975b57bd706ee5a39c6b4334d6e4f60 # 2.40.0
+        with:
+          php-version: "8.4"
+          coverage: none
+          tools: composer:v2
+      - name: Build release folder
+        run: |
+          composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader
+          mkdir -p dist/family-maintenance-tracker
+          rsync -a --exclude='/.git/' --exclude='/.github/' --exclude='/tests/' --exclude='/dist/' \
+            --exclude='/phpunit.xml' --exclude='/config/config.php' ./ dist/family-maintenance-tracker/
+          cd dist && zip -qr "family-maintenance-tracker-${GITHUB_SHA::7}.zip" family-maintenance-tracker
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: family-maintenance-tracker-release
+          path: dist/*.zip
+          retention-days: 30
+
   # Deploys main to the hosting account after tests pass. Stays off until the repository
   # variable DEPLOY_ENABLED is "true" and the production environment secrets exist (docs/DEPLOY.md).
   deploy:
