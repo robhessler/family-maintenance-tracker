@@ -16,7 +16,7 @@ final class SchemaTest extends DatabaseTestCase
     {
         $migrator = new Migrator($this->db, dirname(__DIR__, 2) . '/database/migrations');
         self::assertSame([], $migrator->migrate(), 'second run applies nothing');
-        self::assertSame(1, $migrator->currentVersion());
+        self::assertSame(count(glob(dirname(__DIR__, 2) . '/database/migrations/*.sql')), $migrator->currentVersion());
     }
 
     public function testSyntheticFixturesLoad(): void

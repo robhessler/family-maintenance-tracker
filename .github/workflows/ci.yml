@@ -1,9 +1,10 @@
-name: CI
+name: CI and deploy
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -38,6 +39,8 @@ jobs:
           extensions: pdo_mysql, sodium, mbstring, fileinfo, intl, gd, zip
           coverage: none
           tools: composer:v2
+      - name: Match the host database default (latin1)
+        run: mysql -h 127.0.0.1 -u fmt -pfmt_ci_pw -e "ALTER DATABASE fmt_test CHARACTER SET latin1 COLLATE latin1_swedish_ci"
       - name: Validate composer files
         run: composer validate --strict
       - name: Install dependencies
@@ -46,3 +49,59 @@ jobs:
         run: composer lint
       - name: Tests (unit + integration)
         run: vendor/bin/phpunit
+
+  # Deploys main to the hosting account after tests pass. Stays off until the repository
+  # variable DEPLOY_ENABLED is "true" and the production environment secrets exist (docs/DEPLOY.md).
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+      DEPLOY_PHP: ${{ secrets.DEPLOY_PHP }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: shivammathur/setup-php@4424c9aab975b57bd706ee5a39c6b4334d6e4f60 # 2.40.0
+        with:
+          php-version: "8.4"
+          coverage: none
+          tools: composer:v2
+      - name: Build release (no dev dependencies)
+        run: composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader
+      - name: Set up SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
+          printf 'Host target\n  HostName %s\n  Port %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n' \
+            "$DEPLOY_HOST" "${DEPLOY_PORT:-22}" "$DEPLOY_USER" > ~/.ssh/config
+      - name: Check the target folder is the app folder
+        # Refuses to deploy unless the folder holds the marker file created once by hand. This
+        # stops a wrong DEPLOY_PATH (e.g. the home folder) from being overwritten.
+        run: ssh target "test -f '$DEPLOY_PATH/.fmt-deploy-target'"
+      - name: Upload files
+        # Only application code is replaced. config/config.php, the marker and anything outside
+        # DEPLOY_PATH (data, keys, uploads, backups) are never touched.
+        run: |
+          rsync -rlz --delete --checksum \
+            --filter='P /config/config.php' --filter='P /.fmt-deploy-target' \
+            --exclude='/.git/' --exclude='/.github/' --exclude='/tests/' --exclude='/phpunit.xml' \
+            --exclude='/config/config.php' --exclude='/.fmt-deploy-target' \
+            ./ "target:$DEPLOY_PATH/"
+      - name: Run database migrations
+        run: ssh target "cd '$DEPLOY_PATH' && ${DEPLOY_PHP:-php} bin/migrate.php"
+      - name: Health check
+        run: ssh target "cd '$DEPLOY_PATH' && ${DEPLOY_PHP:-php} bin/diagnose.php" || echo "::warning::diagnose reported a FAIL; check the log above"
+      - name: Remove key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

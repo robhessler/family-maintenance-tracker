@@ -29,4 +29,22 @@ final class MigratorSplitTest extends TestCase
         self::assertSame(10 * 1024 * 1024, Diagnostics::bytes('10M'));
         self::assertSame(PHP_INT_MAX, Diagnostics::bytes('-1'));
     }
+
+    public function testNewTablesDeclareUtf8mb4(): void
+    {
+        // 0001 predates this rule and is corrected by 0002.
+        $checked = 0;
+        foreach (glob(dirname(__DIR__, 2) . '/database/migrations/*.sql') ?: [] as $file) {
+            if (str_starts_with(basename($file), '0001_')) {
+                continue;
+            }
+            foreach (Migrator::splitStatements((string) file_get_contents($file)) as $statement) {
+                if (str_starts_with($statement, 'CREATE TABLE')) {
+                    self::assertStringContainsString('CHARSET=utf8mb4', $statement, basename($file));
+                }
+                $checked++;
+            }
+        }
+        self::assertGreaterThan(0, $checked);
+    }
 }

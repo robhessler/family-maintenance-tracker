@@ -14,6 +14,7 @@ Self-hosted household tracker for vehicles, home and equipment, pets, and privat
 | `docs/THREAT_MODEL.md` | Assets, trust boundaries, threats and controls |
 | `docs/HOSTING_CHECKLIST.md` | What to verify on Web Hosting Canada |
 | `docs/DEPENDENCIES.md` | Dependency and licence inventory |
+| `docs/DEPLOY.md` | One-time deploy setup, rollback, manual fallback |
 
 ## Layout
 
